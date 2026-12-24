@@ -142,3 +142,9 @@ button{transition:transform .12s ease}
   main.inround #play{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
   main.inround #result{grid-column:1/-1}
 }
+
+.players li{position:relative}
+.kick{position:absolute;top:-7px;inset-inline-start:-7px;width:28px;height:28px;border-radius:50%;border:2px solid #f7eeda;background:var(--black);color:#fff6e4;font:inherit;font-size:.8rem;line-height:1;padding:0;cursor:pointer}
+.maxrow{flex-direction:row;align-items:center;gap:8px}.maxrow select{width:auto;padding:4px 10px}
+.withinfo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+input:disabled+span{opacity:.5}

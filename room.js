@@ -4,24 +4,36 @@
   const G = typeof module !== 'undefined' ? require('./game.js') : root.Game;
   const MAX_PLAYERS = 20;
 
-  function create(lang, loose) {
-    return { lang: lang === 'en' ? 'en' : 'ar', loose: !!loose, phase: 'lobby', players: [], setter: null, round: null, nextId: 1 };
+  const limit = n => Math.min(MAX_PLAYERS, Math.max(2, Math.floor(Number(n)) || MAX_PLAYERS));
+
+  // التساهل يتحدد عند إنشاء الروم وما يتغير بعدها
+  function create(lang, loose, max) {
+    return { lang: lang === 'en' ? 'en' : 'ar', loose: !!loose, max: limit(max), banned: [], phase: 'lobby', players: [], setter: null, round: null, nextId: 1 };
   }
 
+  // يرجّع رقم اللاعب، أو 'full' أو 'kicked'
   function join(st, token, name) {
+    if (st.banned.includes(token)) return 'kicked';
     let p = st.players.find(x => x.token === token);
     if (!p) {
-      if (st.players.length >= MAX_PLAYERS) {
-        const i = st.players.findIndex(x => !x.online && x.id !== st.setter && x.id !== 1);
-        if (i < 0) return null;
-        st.players.splice(i, 1);
-      }
+      // صاحب الروم دائماً داخل، والحد يحسب المتصلين فقط
+      if (st.players.length && st.players.filter(x => x.online).length >= st.max) return 'full';
+      if (st.players.length >= MAX_PLAYERS * 2) st.players.splice(st.players.findIndex(x => !x.online), 1);
       p = { id: st.nextId++, token };
       st.players.push(p);
     }
     p.name = String(name || '?').trim().slice(0, 20) || '?';
     p.online = true;
     return p.id;
+  }
+
+  // إذا خلصت محاولات كل المتصلين تنتهي الجولة
+  function checkSpent(st) {
+    const r = st.round;
+    if (st.phase !== 'playing') return;
+    const guessers = st.players.filter(p => p.online && p.id !== st.setter);
+    const spent = r.mode === 'team' ? r.guesses.length >= r.tries : guessers.length > 0 && guessers.every(p => used(r, p.id) >= r.tries);
+    if (spent) st.phase = 'over';
   }
 
   function leave(st, id) {
@@ -66,8 +78,17 @@
       case 'release':
         if (st.phase === 'lobby' && (st.setter === id || id === 1)) st.setter = null;
         return null;
-      case 'loose': // إعداد الروم: يغيّره صاحب الروم بين الجولات فقط
-        if (st.phase === 'lobby' && id === 1 && st.lang === 'ar') st.loose = !!m.on;
+      case 'kick': {
+        const i = st.players.findIndex(p => p.id === m.id);
+        if (id !== 1 || m.id === 1 || i < 0) return null;
+        st.banned.push(st.players[i].token);
+        st.players.splice(i, 1);
+        if (st.setter === m.id && st.phase === 'lobby') st.setter = null;
+        checkSpent(st);
+        return null;
+      }
+      case 'max':
+        if (id === 1) st.max = limit(m.n);
         return null;
       case 'start':
         return startRound(st, id, m);
@@ -86,13 +107,9 @@
         if (err) return err;
         if (r.guesses.some(x => G.same(x.text, g, st.loose))) return 'repeat';
         const correct = G.countExact(r.word, g, st.loose);
-        r.guesses.push({ by: id, text: g, correct });
-        if (correct === r.length) { r.winner = id; st.phase = 'over'; }
-        else {
-          const guessers = st.players.filter(p => p.online && p.id !== st.setter);
-          const spent = r.mode === 'team' ? r.guesses.length >= r.tries : guessers.every(p => used(r, p.id) >= r.tries);
-          if (spent) st.phase = 'over';
-        }
+        r.guesses.push({ by: id, name: (st.players.find(p => p.id === id) || {}).name, text: g, correct });
+        if (correct === r.length) { r.winner = id; r.winnerName = r.guesses[r.guesses.length - 1].name; st.phase = 'over'; }
+        else checkSpent(st);
         return null;
       }
       case 'end':
@@ -109,7 +126,7 @@
   function view(st, id) {
     const r = st.round;
     const v = {
-      lang: st.lang, loose: st.loose, phase: st.phase, you: id, setter: st.setter,
+      lang: st.lang, loose: st.loose, max: st.max, phase: st.phase, you: id, setter: st.setter,
       players: st.players.map(p => ({ id: p.id, name: p.name, online: p.online })), round: null
     };
     if (!r) return v;
@@ -118,7 +135,7 @@
     const mine = used(r, id);
     v.round = {
       length: r.length, tries: r.tries, mode: r.mode, hints: r.hints, slots: r.slots, guesses: r.guesses,
-      left: Math.max(0, r.tries - mine), winner: r.winner,
+      left: Math.max(0, r.tries - mine), winner: r.winner, winnerName: r.winnerName,
       extras: r.extras.filter(e => seesAll || mine >= e.at),
       upcoming: seesAll ? [] : r.extras.filter(e => mine < e.at).map(e => e.at),
       word: seesAll ? r.word : null

@@ -54,10 +54,11 @@
     if (p) p.destroy();
   }
 
-  function host(roomCode, saved, lang, loose, attempt = 0) {
+  function host(roomCode, saved, lang, loose, max, attempt = 0) {
     shutdown();
     isHost = true; code = roomCode;
-    hostState = saved || Room.create(lang, loose);
+    hostState = saved || Room.create(lang, loose, max);
+    hostState.banned = hostState.banned || []; hostState.max = hostState.max || 20;
     hostState.players.forEach(p => (p.online = false));
     const me = Room.join(hostState, token, $('name').value);
     toast(t('connecting'), 15000);
@@ -69,8 +70,8 @@
       if (p !== peer) return;
       if (e.type === 'unavailable-id' && attempt < 8) {
         // بعد تحديث الصفحة قد يبقى الرمز محجوزاً لثوانٍ
-        if (saved) retryTimer = setTimeout(() => host(roomCode, hostState, lang, loose, attempt + 1), 2500);
-        else host(newCode(), null, lang, loose, attempt + 1);
+        if (saved) retryTimer = setTimeout(() => host(roomCode, hostState, lang, loose, max, attempt + 1), 2500);
+        else host(newCode(), null, lang, loose, max, attempt + 1);
       } else if (!p.open) { toast(t('netError'), 6000); leave(); }
     });
     beat = setInterval(() => {
@@ -93,7 +94,7 @@
       if (m.type === 'hello') {
         if (typeof m.token !== 'string' || m.token.length < 10 || m.token === token) return;
         id = Room.join(hostState, m.token, m.name);
-        if (id === null) { c.send({ type: 'error', code: 'full' }); return; }
+        if (typeof id !== 'number') { c.send({ type: 'error', code: id }); id = null; return; }
         const old = conns.get(id);
         conns.set(id, c);
         if (old && old !== c) old.close();
@@ -101,11 +102,21 @@
       } else if (id !== null && conns.get(id) === c && m.type !== 'pong') {
         const err = Room.apply(hostState, id, m);
         if (err) c.send({ type: 'error', code: err });
-        else { if (m.type === 'start') c.send({ type: 'started' }); broadcast(); }
+        else {
+          if (m.type === 'kick') drop(m.id); if (m.type === 'start') c.send({ type: 'started' }); broadcast(); }
       }
     });
     const gone = () => { if (id !== null && conns.get(id) === c) { conns.delete(id); Room.leave(hostState, id); broadcast(); } };
     c.on('close', gone); c.on('error', gone);
+  }
+
+  // يبلّغ المطرود ثم يقطع اتصاله
+  function drop(id) {
+    const c = conns.get(id);
+    if (!c || hostState.players.some(p => p.id === id)) return;
+    conns.delete(id);
+    if (c.open) c.send({ type: 'kicked' });
+    setTimeout(() => c.close(), 600);
   }
 
   function broadcast() {
@@ -141,6 +152,7 @@
       if (c !== hostConn || !m) return;
       lastSeen = Date.now();
       if (m.type === 'ping') c.send({ type: 'pong' });
+      else if (m.type === 'kicked') { leave(); toast(t('kicked'), 6000); }
       else if (m.type === 'state') {
         const first = !view;
         view = m.view; tab.set('guest', code);
@@ -148,7 +160,7 @@
         render();
       } else if (m.type === 'error') {
         toast(t(m.code));
-        if (!view) leave();
+        if (!view || m.code === 'kicked' || m.code === 'full') leave();
       } else if (m.type === 'started') resetSetup();
     });
     c.on('close', () => c === hostConn && view && retry());
@@ -169,7 +181,7 @@
     if (isHost) {
       const err = Room.apply(hostState, view.you, msg);
       if (err) toast(t(err));
-      else { if (msg.type === 'start') resetSetup(); broadcast(); }
+      else { if (msg.type === 'start') resetSetup(); if (msg.type === 'kick') drop(msg.id); broadcast(); }
       return err;
     }
     if (hostConn && hostConn.open) { hostConn.send(msg); return null; }
@@ -182,6 +194,7 @@
   function enter() {
     history.replaceState(null, '', '?room=' + code);
     $('home').hidden = true; $('room').hidden = false;
+    $('setAutoLoose').disabled = true;
   }
 
   function leave() {
@@ -190,6 +203,7 @@
     view = null; hostState = null; isHost = false; roundKey = '';
     history.replaceState(null, '', location.pathname);
     $('home').hidden = false; $('room').hidden = true; $('guessBar').hidden = true;
+    $('setAutoLoose').disabled = false;
   }
 
   function needName() {
@@ -229,7 +243,7 @@
 
   /* ---------- العرض ---------- */
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const nameOf = id => (view.players.find(p => p.id === id) || {}).name || '?';
+  const nameOf = (id, was) => (view.players.find(p => p.id === id) || {}).name || was || '?';
 
   // أصوات لما يصير شي في الجولة (حتى لو من لاعب ثاني)
   let heard = null;
@@ -256,8 +270,9 @@
 
     $('roomCode').textContent = code;
     $('roomLangTag').textContent = t(lang === 'ar' ? 'wordsAr' : 'wordsEn') + (view.loose ? ` · ${t('looseTag')}` : '');
-    $('roomLooseRow').hidden = !(isHost && lang === 'ar' && phase === 'lobby');
-    $('roomLoose').checked = view.loose;
+    $('countTag').textContent = `👥 ${view.players.filter(p => p.online).length}/${view.max}`;
+    $('maxRow').hidden = !isHost;
+    $('roomMax').value = view.max;
     $('keepOpen').hidden = !isHost;
     $('players').replaceChildren(...view.players.map(p => {
       const li = el('li', (p.id === setter ? 'setter ' : '') + (p.online ? '' : 'off'));
@@ -266,6 +281,13 @@
       const who = el('span', 'who', `${p.id === 1 ? '👑 ' : ''}${p.name}`);
       li.append(stamp, who);
       li.title = [p.name, p.id === you && t('you'), p.id === 1 && t('host'), p.id === setter && t('setterTag'), !p.online && t('offline')].filter(Boolean).join(' · ');
+      if (isHost && p.id !== you) {
+        const x = el('button', 'kick', '✕');
+        x.type = 'button';
+        x.setAttribute('aria-label', t('kick', p.name));
+        x.onclick = () => { if (confirm(t('kickAsk', p.name))) send({ type: 'kick', id: p.id }); };
+        li.append(x);
+      }
       return li;
     }));
 
@@ -286,7 +308,7 @@
     if (over) {
       $('result').className = 'result' + (r.winner ? ' win' : '');
       const spent = r.mode === 'team' ? r.guesses.length >= r.tries : true;
-      const msg = r.winner ? t('won', nameOf(r.winner)) : t(spent ? 'lost' : 'stopped');
+      const msg = r.winner ? t('won', nameOf(r.winner, r.winnerName)) : t(spent ? 'lost' : 'stopped');
       const w = el('span', '', r.word); w.dir = dir;
       $('result').replaceChildren(document.createTextNode(msg), el('span', '', t('theWord') + ':'), w);
     }
@@ -343,7 +365,7 @@
       const win = g.correct === r.length;
       const cells = el('span', 'cells'); cells.dir = dir;
       cells.append(...[...g.text].map(c => el('b', '', c)));
-      const entry = el('div', 'entry'); entry.append(cells, el('small', '', nameOf(g.by)));
+      const entry = el('div', 'entry'); entry.append(cells, el('small', '', nameOf(g.by, g.name)));
       const li = el('li', win ? 'win' : '');
       li.append(el('span', 'num', String(i + 1)), entry,
         el('span', 'badge ' + (win ? 'win' : g.correct === 0 ? 'none' : g.correct > 1 ? 'many' : ''), win ? t('solved') : count(g.correct)));
@@ -383,11 +405,10 @@
   $('setAutoLoose').onchange = () => {
     const on = $('setAutoLoose').checked;
     Fx.set('autoLoose', on); $('loose').checked = on;
-    if (isHost && view && view.phase === 'lobby') send({ type: 'loose', on });
   };
   $('clear').onclick = () => { $('guess').value = ''; $('guess').focus(); };
   $('roomLang').onchange = () => ($('looseRow').hidden = $('roomLang').value !== 'ar');
-  $('create').onclick = () => { if (!needName()) host(newCode(), null, $('roomLang').value, $('loose').checked); };
+  $('create').onclick = () => { if (!needName()) host(newCode(), null, $('roomLang').value, $('loose').checked, $('maxPlayers').value); };
   $('join').onclick = () => {
     if (needName()) return;
     const c = $('code').value.trim().toUpperCase();
@@ -400,7 +421,11 @@
     const url = location.origin + location.pathname + '?room=' + code;
     try { await navigator.clipboard.writeText(url); toast(t('copied')); } catch { prompt(t('invite'), url); }
   };
-  $('roomLoose').onchange = () => send({ type: 'loose', on: $('roomLoose').checked });
+  $('roomMax').onchange = () => send({ type: 'max', n: Number($('roomMax').value) });
+  $('looseInfo').onclick = () => {
+    const open = $('looseHelp').hidden;
+    $('looseHelp').hidden = !open; $('looseInfo').setAttribute('aria-expanded', open);
+  };
   $('claim').onclick = () => send({ type: 'claim' });
   $('release').onclick = $('release2').onclick = () => send({ type: 'release' });
   $('word').oninput = hintInputs;
@@ -429,6 +454,10 @@
   $('end').onclick = () => send({ type: 'end' });
 
   /* ---------- البداية (واسترجاع الروم بعد تحديث الصفحة) ---------- */
+  for (const s of [$('maxPlayers'), $('roomMax')]) {
+    for (let n = 2; n <= 20; n++) s.add(new Option(n, n));
+    s.value = 20;
+  }
   $('name').value = local.get('name') || '';
   applyUi();
   const param = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
