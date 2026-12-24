@@ -148,3 +148,6 @@ button{transition:transform .12s ease}
 .maxrow{flex-direction:row;align-items:center;gap:8px}.maxrow select{width:auto;padding:4px 10px}
 .withinfo{display:flex;align-items:center;justify-content:space-between;gap:10px}
 input:disabled+span{opacity:.5}
+
+.card.solo{border-top:8px solid var(--black)}
+.overlay.solid{background:var(--bg) var(--grain)}

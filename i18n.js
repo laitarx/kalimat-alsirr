@@ -1,7 +1,11 @@
 window.I18N = {
   ar: {
     title: 'كلمة السر', subtitle: 'اكتشف الحروف قبل انتهاء المحاولات', secretTitle: 'الكلمة السرية', hintsSub: 'تقرّبك من الكلمة', wisely: 'استخدم التلميحات بحكمة، فالمحاولات محدودة!',
-    settings: 'الإعدادات', soundOn: 'أصوات الورق', volume: 'مستوى الصوت', motionOn: 'الأزرار التفاعلية والحركة', autoLoose: 'تفعيل التساهل تلقائياً في روماتي', darkMode: 'الوضع المظلم', done: 'تم', clear: 'مسح', dark: 'مظلم', light: 'فاتح',
+    settings: 'الإعدادات', soloLang: 'لغة الكلمات', soloStart: 'العب بجهاز واحد', soloTag: 'جهاز واحد', team: 'الفريق', soloPrivate: '🤫 صاحب الكلمة بس يشوف الشاشة الحين',
+    pass: 'مرّر الجهاز للمتسابقين', passSub: 'الكلمة مخفية. اضغطوا لما تكونون جاهزين.', ready: 'يلا نبدأ', offlineNote: 'ما فيه نت: تقدر تلعب بجهاز واحد',
+    needNet: 'اللعب أونلاين يحتاج نت. العب بجهاز واحد.', download: '⬇️ تنزيل للعب بدون نت', downloading: 'جاري التنزيل…',
+    downloaded: 'تم التنزيل ✓ اللعبة تشتغل بدون نت (بجهاز واحد).', iosHow: 'عشان تظهر كتطبيق: من Safari اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتحها مرة وأنت متصل.',
+    otherHow: 'عشان تظهر كتطبيق: من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', downloadFail: 'ما قدرنا ننزلها. افتح الرابط في Safari أو Chrome وجرّب مرة ثانية.', soundOn: 'أصوات الورق', volume: 'مستوى الصوت', motionOn: 'الأزرار التفاعلية والحركة', autoLoose: 'تفعيل التساهل تلقائياً في روماتي', darkMode: 'الوضع المظلم', done: 'تم', clear: 'مسح', dark: 'مظلم', light: 'فاتح',
     letter: 'حرف', waiting: 'بانتظار التخمين التالي…', c0: '0 حرف صحيح', c1: 'حرف واحد صحيح', c2: 'حرفان صحيحان', cFew: '{n} أحرف صحيحة', cMany: '{n} حرف صحيح', tagline: 'واحد يخبّي الكلمة… والباقي يفكّون الشفرة',
     name: 'اسمك', create: 'أنشئ روم', join: 'ادخل الروم', code: 'رمز الروم',
     roomLang: 'لغة كلمات الروم', arabic: 'عربي', english: 'English',
@@ -31,7 +35,11 @@ window.I18N = {
   },
   en: {
     title: 'Secret Word', subtitle: 'Find the letters before the attempts run out', secretTitle: 'The secret word', hintsSub: 'They bring you closer', wisely: 'Use the hints wisely: attempts are limited!',
-    settings: 'Settings', soundOn: 'Paper sounds', volume: 'Volume', motionOn: 'Interactive buttons and motion', autoLoose: 'Lenient spelling by default in my rooms', darkMode: 'Dark mode', done: 'Done', clear: 'Clear', dark: 'Dark', light: 'Light',
+    settings: 'Settings', soloLang: 'Word language', soloStart: 'Play on one device', soloTag: 'One device', team: 'The team', soloPrivate: '🤫 Only the word setter should look now',
+    pass: 'Pass the device to the guessers', passSub: 'The word is hidden. Tap when you are ready.', ready: 'Start guessing', offlineNote: 'No internet: you can play on one device',
+    needNet: 'Online play needs internet. Play on one device.', download: '⬇️ Download for offline play', downloading: 'Downloading…',
+    downloaded: 'Downloaded ✓ The game works offline (one device).', iosHow: 'To get an app icon: in Safari tap Share, then "Add to Home Screen", and open it once while online.',
+    otherHow: 'To get an app icon: in the browser menu choose "Install app" or "Add to Home screen".', downloadFail: 'Could not download. Open the link in Safari or Chrome and try again.', soundOn: 'Paper sounds', volume: 'Volume', motionOn: 'Interactive buttons and motion', autoLoose: 'Lenient spelling by default in my rooms', darkMode: 'Dark mode', done: 'Done', clear: 'Clear', dark: 'Dark', light: 'Light',
     letter: 'letter', waiting: 'Waiting for the next guess…', c0: '0 correct', c1: '1 correct', c2: '2 correct', cFew: '{n} correct', cMany: '{n} correct', tagline: 'One hides the word… the rest crack the code',
     name: 'Your name', create: 'Create room', join: 'Join room', code: 'Room code',
     roomLang: 'Room word language', arabic: 'عربي', english: 'English',

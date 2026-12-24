@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>كلمة السر</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="theme-color" content="#f1e4c9">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='50' height='100' fill='%23d9483b'/><rect x='50' width='50' height='100' fill='%232b7fb8'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap" rel="stylesheet">
@@ -25,6 +28,13 @@
     <div class="card">
       <label><span data-t="name"></span><input id="name" maxlength="20" autocomplete="nickname"></label>
     </div>
+    <div class="card solo">
+      <label><span data-t="soloLang"></span>
+        <select id="soloLang"><option value="ar">عربي</option><option value="en">English</option></select></label>
+      <label class="check" id="soloLooseRow"><input type="checkbox" id="soloLoose"><span data-t="loose"></span></label>
+      <button id="soloStart" class="btn" type="button" data-t="soloStart"></button>
+    </div>
+    <p id="offlineNote" class="muted center" data-t="offlineNote" hidden></p>
     <div class="card blue">
       <label><span data-t="code"></span><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" dir="ltr" class="codein"></label>
       <button id="join" class="btn blue" type="button" data-t="join"></button>
@@ -58,13 +68,14 @@
     </div>
 
     <form id="setup" class="card red" hidden novalidate>
+      <p id="soloPrivate" class="muted center" data-t="soloPrivate" hidden></p>
       <label><span data-t="secret"></span><input id="word" maxlength="24" autocomplete="off" data-ph="secretPh"></label>
       <h3><span data-t="hints"></span></h3>
       <p id="hintsNeed" class="muted" data-t="hintsNeed"></p>
       <div id="hintInputs"></div>
       <div class="two">
         <label><span data-t="attempts"></span><input id="tries" type="number" min="1" max="50" value="10" inputmode="numeric"></label>
-        <label><span data-t="mode"></span><select id="mode"><option value="team" data-t="modeTeam"></option><option value="each" data-t="modeEach"></option></select></label>
+        <label id="modeRow"><span data-t="mode"></span><select id="mode"><option value="team" data-t="modeTeam"></option><option value="each" data-t="modeEach"></option></select></label>
       </div>
       <h3 data-t="extras"></h3>
       <div id="extraInputs"></div>
@@ -111,7 +122,16 @@
     </div>
     <p id="looseHelp" class="muted" data-t="looseHelp" hidden></p>
     <label class="check"><input type="checkbox" id="setDark"><span data-t="darkMode"></span></label>
+    <button id="download" class="btn gold" type="button" data-t="download"></button>
+    <p id="downloadNote" class="muted" hidden></p>
     <button id="closeSettings" class="btn blue" type="button" data-t="done"></button>
+  </div>
+</div>
+<div id="curtain" class="overlay solid" hidden>
+  <div class="sheet center">
+    <h2 data-t="pass"></h2>
+    <p class="muted" data-t="passSub"></p>
+    <button id="ready" class="btn red" type="button" data-t="ready"></button>
   </div>
 </div>
 <form id="guessBar" hidden novalidate>

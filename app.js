@@ -21,6 +21,7 @@
 
   let peer = null, hostState = null, hostConn = null, view = null, code = '', isHost = false;
   let retryTimer = null, beat = null, lastSeen = 0, toastTimer = null, roundKey = '';
+  let solo = false, curtain = false, installPrompt = null;
   const conns = new Map(); // id اللاعب -> اتصال (عند صاحب الروم)
 
   function toast(msg, ms = 3500) {
@@ -50,6 +51,7 @@
 
   function shutdown() {
     clearTimeout(retryTimer); clearInterval(beat);
+    solo = false; curtain = false;
     const p = peer; peer = null; hostConn = null; conns.clear();
     if (p) p.destroy();
   }
@@ -177,7 +179,35 @@
     }, 3000);
   }
 
+  /* ---------- جهاز واحد: 1 = صاحب الكلمة، 2 = الفريق ---------- */
+  function playSolo(saved, lang, loose) {
+    shutdown();
+    solo = true; isHost = false; code = '';
+    if (saved) { hostState = saved.state; curtain = saved.curtain; }
+    else {
+      hostState = Room.create(lang, loose);
+      Room.join(hostState, 'setter', t('setterTag'));
+      Room.join(hostState, 'team', t('team'));
+      Room.apply(hostState, 1, { type: 'claim' });
+    }
+    enter(); showSolo();
+  }
+
+  function showSolo() {
+    tab.set('solo', JSON.stringify({ state: hostState, curtain }));
+    view = Room.view(hostState, hostState.phase === 'lobby' ? 1 : 2);
+    render();
+  }
+
   function send(msg) {
+    if (solo) {
+      const err = Room.apply(hostState, msg.type === 'slot' || msg.type === 'guess' ? 2 : 1, msg);
+      if (err) { toast(t(err)); return err; }
+      if (msg.type === 'start') { resetSetup(); curtain = true; }
+      if (msg.type === 'again') Room.apply(hostState, 1, { type: 'claim' });
+      showSolo();
+      return null;
+    }
     if (isHost) {
       const err = Room.apply(hostState, view.you, msg);
       if (err) toast(t(err));
@@ -192,14 +222,14 @@
   const newCode = () => rand(5, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
 
   function enter() {
-    history.replaceState(null, '', '?room=' + code);
+    history.replaceState(null, '', solo ? location.pathname : '?room=' + code);
     $('home').hidden = true; $('room').hidden = false;
     $('setAutoLoose').disabled = true;
   }
 
   function leave() {
     shutdown();
-    tab.del('host'); tab.del('guest');
+    tab.del('host'); tab.del('guest'); tab.del('solo');
     view = null; hostState = null; isHost = false; roundKey = '';
     history.replaceState(null, '', location.pathname);
     $('home').hidden = false; $('room').hidden = true; $('guessBar').hidden = true;
@@ -261,6 +291,7 @@
 
   function render() {
     $('guessBar').hidden = true;
+    $('curtain').hidden = !(view && curtain);
     document.querySelector('main').classList.toggle('inround', !!view && view.phase !== 'lobby');
     if (!view) { heard = null; return; }
     sounds();
@@ -269,7 +300,9 @@
     const amSetter = setter === you;
 
     $('roomCode').textContent = code;
-    $('roomLangTag').textContent = t(lang === 'ar' ? 'wordsAr' : 'wordsEn') + (view.loose ? ` · ${t('looseTag')}` : '');
+    for (const e of [document.querySelector('.codecard'), $('invite'), $('countTag'), $('players')]) e.hidden = solo;
+    $('soloPrivate').hidden = !solo; $('modeRow').hidden = solo; $('release2').hidden = solo;
+    $('roomLangTag').textContent = t(lang === 'ar' ? 'wordsAr' : 'wordsEn') + (view.loose ? ` · ${t('looseTag')}` : '') + (solo ? ` · ${t('soloTag')}` : '');
     $('countTag').textContent = `👥 ${view.players.filter(p => p.online).length}/${view.max}`;
     $('maxRow').hidden = !isHost;
     $('roomMax').value = view.max;
@@ -308,12 +341,14 @@
     if (over) {
       $('result').className = 'result' + (r.winner ? ' win' : '');
       const spent = r.mode === 'team' ? r.guesses.length >= r.tries : true;
-      const msg = r.winner ? t('won', nameOf(r.winner, r.winnerName)) : t(spent ? 'lost' : 'stopped');
+      const msg = r.winner ? t('won', solo ? t('team') : nameOf(r.winner, r.winnerName)) : t(spent ? 'lost' : 'stopped');
       const w = el('span', '', r.word); w.dir = dir;
       $('result').replaceChildren(document.createTextNode(msg), el('span', '', t('theWord') + ':'), w);
     }
     $('lenTag').textContent = t('letters', r.length);
     const hideLeft = over || (amSetter && r.mode === 'each');
+    // صاحب الروم يتبدل اسمه مع تغيير لغة الواجهة
+    if (solo) hostState.players[1].name = t('team');
     $('leftTag').parentElement.hidden = hideLeft;
     $('leftTag').textContent = `${t(r.mode === 'team' ? 'leftTeam' : 'left', r.left)} / ${r.tries}`;
     $('dots').replaceChildren(...(r.tries <= 14 ? Array.from({ length: r.tries }, (_, i) => el('i', i < r.left ? 'on' : '')) : []));
@@ -365,7 +400,7 @@
       const win = g.correct === r.length;
       const cells = el('span', 'cells'); cells.dir = dir;
       cells.append(...[...g.text].map(c => el('b', '', c)));
-      const entry = el('div', 'entry'); entry.append(cells, el('small', '', nameOf(g.by, g.name)));
+      const entry = el('div', 'entry'); entry.append(cells, el('small', '', solo ? t('team') : nameOf(g.by, g.name)));
       const li = el('li', win ? 'win' : '');
       li.append(el('span', 'num', String(i + 1)), entry,
         el('span', 'badge ' + (win ? 'win' : g.correct === 0 ? 'none' : g.correct > 1 ? 'many' : ''), win ? t('solved') : count(g.correct)));
@@ -377,7 +412,7 @@
     $('guesses').replaceChildren(...rows, wait);
 
     $('again').hidden = !over;
-    $('end').hidden = over || !(amSetter || you === 1);
+    $('end').hidden = over || !(solo || amSetter || you === 1);
 
     $('guessBar').hidden = over;
     const blocked = amSetter ? t('youSetter') : r.left === 0 ? t('outOfTries') : '';
@@ -397,19 +432,43 @@
   addEventListener('keydown', e => e.key === 'Escape' && ($('settings').hidden = true));
   $('setSound').checked = Fx.prefs.sound; $('setVolume').value = Fx.prefs.volume;
   $('setMotion').checked = Fx.prefs.motion; $('setAutoLoose').checked = Fx.prefs.autoLoose;
-  $('loose').checked = Fx.prefs.autoLoose;
+  $('loose').checked = $('soloLoose').checked = Fx.prefs.autoLoose;
   $('setSound').onchange = () => Fx.set('sound', $('setSound').checked);
   $('setVolume').onchange = () => { Fx.set('volume', Number($('setVolume').value)); Fx.play('place'); };
   $('setMotion').onchange = () => Fx.set('motion', $('setMotion').checked);
   $('setDark').onchange = () => setTheme($('setDark').checked ? 'dark' : 'light');
   $('setAutoLoose').onchange = () => {
     const on = $('setAutoLoose').checked;
-    Fx.set('autoLoose', on); $('loose').checked = on;
+    Fx.set('autoLoose', on); $('loose').checked = $('soloLoose').checked = on;
   };
   $('clear').onclick = () => { $('guess').value = ''; $('guess').focus(); };
   $('roomLang').onchange = () => ($('looseRow').hidden = $('roomLang').value !== 'ar');
-  $('create').onclick = () => { if (!needName()) host(newCode(), null, $('roomLang').value, $('loose').checked, $('maxPlayers').value); };
+  $('soloStart').onclick = () => playSolo(null, $('soloLang').value, $('soloLoose').checked);
+  $('soloLang').onchange = () => ($('soloLooseRow').hidden = $('soloLang').value !== 'ar');
+  $('ready').onclick = () => { curtain = false; showSolo(); };
+
+  /* ---------- التنزيل للعب بدون نت ---------- */
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+  $('download').onclick = async () => {
+    const note = text => { $('downloadNote').hidden = false; $('downloadNote').textContent = text; };
+    const ask = installPrompt; installPrompt = null;
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    // نافذة التثبيت لازم تنفتح مباشرة مع الضغطة
+    if (ask) ask.prompt();
+    note(t('downloading'));
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      note(t('downloaded') + (ask || installed ? '' : ' ' + t(ios ? 'iosHow' : 'otherHow')));
+    } catch { note(t('downloadFail')); }
+  };
+  const net = () => ($('offlineNote').hidden = navigator.onLine);
+  addEventListener('online', net); addEventListener('offline', net); net();
+
+  $('create').onclick = () => { if (!navigator.onLine) return toast(t('needNet')); if (!needName()) host(newCode(), null, $('roomLang').value, $('loose').checked, $('maxPlayers').value); };
   $('join').onclick = () => {
+    if (!navigator.onLine) return toast(t('needNet'));
     if (needName()) return;
     const c = $('code').value.trim().toUpperCase();
     if (c.length !== 5) return toast(t('needCode'));
@@ -435,7 +494,7 @@
     const err = Game.checkWord(Game.normalize($('word').value), view.lang);
     if (err) return toast(t(err));
     send({
-      type: 'start', word: $('word').value, tries: Number($('tries').value), mode: $('mode').value,
+      type: 'start', word: $('word').value, tries: Number($('tries').value), mode: solo ? 'team' : $('mode').value,
       hints: [...$('hintInputs').children].map(i => i.value),
       extras: [...$('extraInputs').children].map(r => ({ at: Number(r.children[0].value), text: r.children[1].value }))
     });
@@ -463,7 +522,10 @@
   const param = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
   let saved = null;
   try { saved = JSON.parse(tab.get('host')); } catch {}
-  if (saved && saved.code === param) host(saved.code, saved.state);
+  let savedSolo = null;
+  try { savedSolo = JSON.parse(tab.get('solo')); } catch {}
+  if (savedSolo && !param) playSolo(savedSolo);
+  else if (saved && saved.code === param) host(saved.code, saved.state);
   else if (param && tab.get('guest') === param) guest(param);
   else if (param) $('code').value = param;
 })();
