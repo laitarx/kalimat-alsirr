@@ -1,6 +1,8 @@
 window.I18N = {
   ar: {
-    title: 'كلمة السر', tagline: 'واحد يخبّي الكلمة… والباقي يفكّون الشفرة',
+    title: 'كلمة السر', subtitle: 'اكتشف الحروف قبل انتهاء المحاولات', secretTitle: 'الكلمة السرية', hintsSub: 'تقرّبك من الكلمة', wisely: 'استخدم التلميحات بحكمة، فالمحاولات محدودة!',
+    settings: 'الإعدادات', soundOn: 'أصوات الورق', volume: 'مستوى الصوت', motionOn: 'الأزرار التفاعلية والحركة', autoLoose: 'تفعيل التساهل تلقائياً في روماتي', darkMode: 'الوضع المظلم', done: 'تم', clear: 'مسح', dark: 'مظلم', light: 'فاتح',
+    letter: 'حرف', waiting: 'بانتظار التخمين التالي…', c0: '0 حرف صحيح', c1: 'حرف واحد صحيح', c2: 'حرفان صحيحان', cFew: '{n} أحرف صحيحة', cMany: '{n} حرف صحيح', tagline: 'واحد يخبّي الكلمة… والباقي يفكّون الشفرة',
     name: 'اسمك', create: 'أنشئ روم', join: 'ادخل الروم', code: 'رمز الروم',
     roomLang: 'لغة كلمات الروم', arabic: 'عربي', english: 'English',
     loose: 'تساهل بالإملاء (أ إ آ = ا، ؤ = و، ئ = ي، ة = ه)', looseTag: 'تساهل', or: 'أو',
@@ -27,7 +29,9 @@ window.I18N = {
     badTries: 'المحاولات من 1 إلى 50', badExtraAt: 'رقم محاولة التلميح الإضافي لازم يكون أقل من عدد المحاولات', repeat: 'هالمحاولة انكتبت من قبل'
   },
   en: {
-    title: 'Secret Word', tagline: 'One hides the word… the rest crack the code',
+    title: 'Secret Word', subtitle: 'Find the letters before the attempts run out', secretTitle: 'The secret word', hintsSub: 'They bring you closer', wisely: 'Use the hints wisely: attempts are limited!',
+    settings: 'Settings', soundOn: 'Paper sounds', volume: 'Volume', motionOn: 'Interactive buttons and motion', autoLoose: 'Lenient spelling by default in my rooms', darkMode: 'Dark mode', done: 'Done', clear: 'Clear', dark: 'Dark', light: 'Light',
+    letter: 'letter', waiting: 'Waiting for the next guess…', c0: '0 correct', c1: '1 correct', c2: '2 correct', cFew: '{n} correct', cMany: '{n} correct', tagline: 'One hides the word… the rest crack the code',
     name: 'Your name', create: 'Create room', join: 'Join room', code: 'Room code',
     roomLang: 'Room word language', arabic: 'عربي', english: 'English',
     loose: 'Lenient spelling (أ إ آ = ا، ؤ = و، ئ = ي، ة = ه)', looseTag: 'Lenient', or: 'or',

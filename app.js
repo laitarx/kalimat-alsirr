@@ -35,8 +35,10 @@
     document.title = t('title');
     document.querySelectorAll('[data-t]').forEach(e => (e.textContent = t(e.dataset.t)));
     document.querySelectorAll('[data-ph]').forEach(e => (e.placeholder = t(e.dataset.ph)));
-    $('uiLang').textContent = ui === 'ar' ? 'EN' : 'ع';
-    $('theme').textContent = theme === 'dark' ? '☀️' : '🌙';
+    document.querySelectorAll('[data-ui]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ui === ui));
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === theme));
+    document.querySelectorAll('[data-ta]').forEach(b => b.setAttribute('aria-label', t(b.dataset.ta)));
+    $('setDark').checked = theme === 'dark';
     hintInputs(); labelExtras(); render();
   }
 
@@ -229,9 +231,25 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const nameOf = id => (view.players.find(p => p.id === id) || {}).name || '?';
 
+  // أصوات لما يصير شي في الجولة (حتى لو من لاعب ثاني)
+  let heard = null;
+  function sounds() {
+    const r = view.round;
+    const now = { phase: view.phase, guesses: r ? r.guesses.length : 0, slots: r ? r.slots.join() : '' };
+    if (heard) {
+      if (now.phase === 'over' && heard.phase === 'playing') Fx.play(r.winner ? 'win' : 'send');
+      else if (now.phase === 'playing' && heard.phase === 'lobby') Fx.play('start');
+      else if (now.guesses > heard.guesses) Fx.play('send');
+      else if (now.slots !== heard.slots && now.phase === 'playing') Fx.play('place');
+    }
+    heard = now;
+  }
+
   function render() {
     $('guessBar').hidden = true;
-    if (!view) return;
+    document.querySelector('main').classList.toggle('inround', !!view && view.phase !== 'lobby');
+    if (!view) { heard = null; return; }
+    sounds();
     const { phase, setter, you, round: r, lang } = view;
     const dir = lang === 'ar' ? 'rtl' : 'ltr';
     const amSetter = setter === you;
@@ -242,9 +260,12 @@
     $('roomLoose').checked = view.loose;
     $('keepOpen').hidden = !isHost;
     $('players').replaceChildren(...view.players.map(p => {
-      const marks = [p.id === 1 && '👑', p.id === setter && '🔐'].filter(Boolean).join('');
-      const li = el('li', (p.id === setter ? 'setter ' : '') + (p.online ? '' : 'off'), `${marks} ${p.name}${p.id === you ? ` (${t('you')})` : ''}`);
-      li.title = [p.id === 1 && t('host'), p.id === setter && t('setterTag'), !p.online && t('offline')].filter(Boolean).join(' · ');
+      const li = el('li', (p.id === setter ? 'setter ' : '') + (p.online ? '' : 'off'));
+      const stamp = el('span', 'stamp');
+      stamp.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M3 22c0-6 4-8 9-8s9 2 9 8z"/></svg>';
+      const who = el('span', 'who', `${p.id === 1 ? '👑 ' : ''}${p.name}`);
+      li.append(stamp, who);
+      li.title = [p.name, p.id === you && t('you'), p.id === 1 && t('host'), p.id === setter && t('setterTag'), !p.online && t('offline')].filter(Boolean).join(' · ');
       return li;
     }));
 
@@ -270,13 +291,20 @@
       $('result').replaceChildren(document.createTextNode(msg), el('span', '', t('theWord') + ':'), w);
     }
     $('lenTag').textContent = t('letters', r.length);
-    $('leftTag').textContent = t(r.mode === 'team' ? 'leftTeam' : 'left', r.left);
-    $('leftTag').hidden = over || (amSetter && r.mode === 'each');
+    const hideLeft = over || (amSetter && r.mode === 'each');
+    $('leftTag').parentElement.hidden = hideLeft;
+    $('leftTag').textContent = `${t(r.mode === 'team' ? 'leftTeam' : 'left', r.left)} / ${r.tries}`;
+    $('dots').replaceChildren(...(r.tries <= 14 ? Array.from({ length: r.tries }, (_, i) => el('i', i < r.left ? 'on' : '')) : []));
 
-    const hint = (text, label, cls) => { const li = el('li', cls); const s = el('span', '', text); s.dir = 'auto'; li.append(el('small', '', label), s); return li; };
+    const ICONS = ['bulb', 'compass', 'heart', 'eye'];
+    const hint = (text, label, ic, cls) => {
+      const li = el('li', cls), box = el('span', 'icon'), body = el('div'), s = el('span', 'txt', text);
+      box.innerHTML = `<svg class="ic"><use href="#i-${ic}"/></svg>`;
+      s.dir = 'auto'; body.append(el('small', '', label), s); li.append(box, body); return li;
+    };
     $('hintList').replaceChildren(
-      ...r.hints.map((h, i) => hint(h, t('hintN', i + 1))),
-      ...r.extras.map(e => hint(e.text, `⭐ ${t('extraHint')} (${e.at})`, 'extraHint')));
+      ...r.hints.map((h, i) => hint(h, t('hintN', i + 1), ICONS[i % ICONS.length])),
+      ...r.extras.map(e => hint(e.text, `${t('extraHint')} (${e.at})`, 'star', 'extraHint')));
     $('upcoming').textContent = !over && r.upcoming.length ? t('nextHints', r.upcoming.join(ui === 'ar' ? '، ' : ', ')) : '';
 
     // خانات اللوحة المشتركة (تُبنى مرة لكل جولة حتى ما يضيع مكان الكتابة)
@@ -284,7 +312,8 @@
     if (key !== roundKey) {
       roundKey = key; $('guess').value = '';
       $('slots').replaceChildren(...Array.from({ length: r.length }, (_, i) => {
-        const inp = el('input'); inp.autocomplete = 'off'; inp.setAttribute('aria-label', String(i + 1));
+        const wrap = el('div', 'slotwrap'), inp = el('input', 'slot');
+        inp.autocomplete = 'off'; inp.placeholder = '؟'; inp.setAttribute('aria-label', String(i + 1));
         inp.onfocus = () => inp.select();
         inp.oninput = e => {
           if (e.isComposing) return;
@@ -292,28 +321,38 @@
           inp.value = c;
           if (c && !Game.isChar(c, view.lang)) { inp.value = view.round.slots[i]; return toast(t(view.lang === 'ar' ? 'onlyAr' : 'onlyEn')); }
           send({ type: 'slot', i, c });
-          if (c) { const next = $('slots').children[i + 1]; if (next) next.focus(); }
+          if (c) { const next = $('slots').children[i + 1]; if (next) next.firstChild.focus(); }
         };
         inp.addEventListener('compositionend', () => inp.oninput({}));
-        return inp;
+        wrap.append(inp, el('small'));
+        return wrap;
       }));
     }
     $('slots').dir = dir;
     $('slots').classList.toggle('reveal', over);
-    [...$('slots').children].forEach((inp, i) => {
+    [...$('slots').children].forEach((wrap, i) => {
+      const inp = wrap.firstChild;
       inp.value = over ? [...r.word][i] : r.slots[i];
       inp.disabled = over || amSetter;
+      wrap.lastChild.textContent = t('letter');
     });
     $('boardHelp').textContent = over ? '' : t(amSetter ? 'boardSetter' : 'boardHelp');
 
-    $('guesses').replaceChildren(...(r.guesses.length ? [...r.guesses].reverse().map(g => {
+    const count = n => t(n === 0 ? 'c0' : n === 1 ? 'c1' : n === 2 ? 'c2' : n <= 10 ? 'cFew' : 'cMany', n);
+    const rows = r.guesses.map((g, i) => {
       const win = g.correct === r.length;
       const cells = el('span', 'cells'); cells.dir = dir;
       cells.append(...[...g.text].map(c => el('b', '', c)));
+      const entry = el('div', 'entry'); entry.append(cells, el('small', '', nameOf(g.by)));
       const li = el('li', win ? 'win' : '');
-      li.append(cells, el('span', 'who', nameOf(g.by)), el('span', 'score', win ? t('solved') : t('correctN', g.correct)));
+      li.append(el('span', 'num', String(i + 1)), entry,
+        el('span', 'badge ' + (win ? 'win' : g.correct === 0 ? 'none' : g.correct > 1 ? 'many' : ''), win ? t('solved') : count(g.correct)));
       return li;
-    }) : [el('li', 'muted', t('noGuesses'))]));
+    });
+    const wait = el('li');
+    if (over) wait.hidden = true;
+    else wait.append(el('span', 'num', String(r.guesses.length + 1)), el('span', '', t('waiting')));
+    $('guesses').replaceChildren(...rows, wait);
 
     $('again').hidden = !over;
     $('end').hidden = over || !(amSetter || you === 1);
@@ -327,8 +366,26 @@
   }
 
   /* ---------- الأحداث ---------- */
-  $('uiLang').onclick = () => { ui = ui === 'ar' ? 'en' : 'ar'; local.set('ui', ui); applyUi(); };
-  $('theme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; local.set('theme', theme); applyUi(); };
+  const setTheme = v => { theme = v; local.set('theme', v); applyUi(); };
+  document.querySelectorAll('[data-ui]').forEach(b => (b.onclick = () => { ui = b.dataset.ui; local.set('ui', ui); applyUi(); }));
+  document.querySelectorAll('[data-theme-set]').forEach(b => (b.onclick = () => setTheme(b.dataset.themeSet)));
+  $('openSettings').onclick = () => ($('settings').hidden = false);
+  $('closeSettings').onclick = () => ($('settings').hidden = true);
+  $('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
+  addEventListener('keydown', e => e.key === 'Escape' && ($('settings').hidden = true));
+  $('setSound').checked = Fx.prefs.sound; $('setVolume').value = Fx.prefs.volume;
+  $('setMotion').checked = Fx.prefs.motion; $('setAutoLoose').checked = Fx.prefs.autoLoose;
+  $('loose').checked = Fx.prefs.autoLoose;
+  $('setSound').onchange = () => Fx.set('sound', $('setSound').checked);
+  $('setVolume').onchange = () => { Fx.set('volume', Number($('setVolume').value)); Fx.play('place'); };
+  $('setMotion').onchange = () => Fx.set('motion', $('setMotion').checked);
+  $('setDark').onchange = () => setTheme($('setDark').checked ? 'dark' : 'light');
+  $('setAutoLoose').onchange = () => {
+    const on = $('setAutoLoose').checked;
+    Fx.set('autoLoose', on); $('loose').checked = on;
+    if (isHost && view && view.phase === 'lobby') send({ type: 'loose', on });
+  };
+  $('clear').onclick = () => { $('guess').value = ''; $('guess').focus(); };
   $('roomLang').onchange = () => ($('looseRow').hidden = $('roomLang').value !== 'ar');
   $('create').onclick = () => { if (!needName()) host(newCode(), null, $('roomLang').value, $('loose').checked); };
   $('join').onclick = () => {
@@ -337,7 +394,7 @@
     if (c.length !== 5) return toast(t('needCode'));
     guest(c);
   };
-  $('code').onkeydown = e => e.key === 'Enter' && $('join').click();
+  $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
   $('leave').onclick = leave;
   $('invite').onclick = async () => {
     const url = location.origin + location.pathname + '?room=' + code;
@@ -365,6 +422,7 @@
     if (err) return toast(t(err));
     if (view.round.guesses.some(g => Game.same(g.text, text, view.loose))) return toast(t('repeat'));
     if (!send({ type: 'guess', text })) $('guess').value = '';
+    else return;
     $('guess').focus();
   };
   $('again').onclick = () => send({ type: 'again' });
