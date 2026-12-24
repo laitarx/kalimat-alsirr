@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كلمة السر</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='50' height='100' fill='%23d9483b'/><rect x='50' width='50' height='100' fill='%232b7fb8'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo"><i></i><i></i></span><b data-t="title"></b></div>
+  <div class="tools">
+    <button id="uiLang" class="chip" type="button"></button>
+    <button id="theme" class="chip" type="button" aria-label="theme"></button>
+  </div>
+</header>
+<main>
+  <section id="home">
+    <p class="tagline" data-t="tagline"></p>
+    <div class="card">
+      <label><span data-t="name"></span><input id="name" maxlength="20" autocomplete="nickname"></label>
+    </div>
+    <div class="card blue">
+      <label><span data-t="code"></span><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" dir="ltr" class="codein"></label>
+      <button id="join" class="btn blue" type="button" data-t="join"></button>
+    </div>
+    <div class="or" data-t="or"></div>
+    <div class="card red">
+      <label><span data-t="roomLang"></span>
+        <select id="roomLang"><option value="ar">عربي</option><option value="en">English</option></select></label>
+      <label class="check" id="looseRow"><input type="checkbox" id="loose"><span data-t="loose"></span></label>
+      <button id="create" class="btn red" type="button" data-t="create"></button>
+    </div>
+  </section>
+
+  <section id="room" hidden>
+    <div class="card bar">
+      <div><small data-t="code"></small><strong id="roomCode" dir="ltr"></strong><span id="roomLangTag" class="tag"></span></div>
+      <div class="row"><button id="invite" class="btn gold small" type="button" data-t="invite"></button><button id="leave" class="btn ghost small" type="button" data-t="leave"></button></div>
+      <p id="keepOpen" class="muted" data-t="keepOpen" hidden></p>
+    </div>
+    <ul id="players" class="players"></ul>
+    <label id="roomLooseRow" class="card check" hidden><input type="checkbox" id="roomLoose"><span data-t="loose"></span></label>
+
+    <div id="lobby" class="card" hidden>
+      <h2 id="lobbyTitle"></h2>
+      <button id="claim" class="btn red" type="button" data-t="claim"></button>
+      <button id="release" class="btn ghost" type="button" data-t="release"></button>
+    </div>
+
+    <form id="setup" class="card red" hidden novalidate>
+      <label><span data-t="secret"></span><input id="word" maxlength="24" autocomplete="off" data-ph="secretPh"></label>
+      <h3><span data-t="hints"></span></h3>
+      <p id="hintsNeed" class="muted" data-t="hintsNeed"></p>
+      <div id="hintInputs"></div>
+      <div class="two">
+        <label><span data-t="attempts"></span><input id="tries" type="number" min="1" max="50" value="10" inputmode="numeric"></label>
+        <label><span data-t="mode"></span><select id="mode"><option value="team" data-t="modeTeam"></option><option value="each" data-t="modeEach"></option></select></label>
+      </div>
+      <h3 data-t="extras"></h3>
+      <div id="extraInputs"></div>
+      <button id="addExtra" class="btn ghost small" type="button" data-t="addExtra"></button>
+      <button class="btn red" type="submit" data-t="start"></button>
+      <button id="release2" class="btn ghost" type="button" data-t="release"></button>
+    </form>
+
+    <div id="play" hidden>
+      <div id="result" class="result" hidden></div>
+      <div class="meta"><span id="lenTag" class="tag"></span><span id="leftTag" class="tag gold"></span></div>
+      <ol id="hintList" class="hintlist"></ol>
+      <p id="upcoming" class="muted center"></p>
+      <h3 class="center" data-t="board"></h3>
+      <div id="slots" class="slots"></div>
+      <p id="boardHelp" class="muted center"></p>
+      <h3 data-t="guesses"></h3>
+      <ul id="guesses" class="guesses"></ul>
+      <div class="row center">
+        <button id="again" class="btn blue" type="button" data-t="again"></button>
+        <button id="end" class="btn ghost small" type="button" data-t="endRound"></button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<form id="guessBar" hidden novalidate>
+  <p id="guessNote"></p>
+  <div id="guessRow"><input id="guess" autocomplete="off" autocorrect="off" enterkeyhint="send"><button class="btn blue" type="submit" data-t="send"></button></div>
+</form>
+<script src="peerjs.min.js"></script>
+<script src="i18n.js"></script>
+<script src="game.js"></script>
+<script src="room.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
